@@ -1,0 +1,1132 @@
+@import "tailwindcss";
+
+/* ──────────────────────────────────────────────────────────────
+   MEHRORA design system: jet, gold and the arch.
+   - Everything is shown in an arch niche, the way jewellery sits in a velvet display.
+   - Gold is the accent and the metal itself; the gem colours (Scarlet, Veridia, Azure, Pearl, Clear crystal)
+     are the only other colours and appear inside the niches.
+   - Display type is Italiana (hairline, high contrast), everything you read and press is Manrope.
+   ────────────────────────────────────────────────────────────── */
+
+@font-face {
+  font-family: "Italiana";
+  src: url("/fonts/italiana-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Manrope";
+  src: url("/fonts/manrope-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Manrope";
+  src: url("/fonts/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme inline {
+  --color-night: #16120f;
+  --color-night-2: #1f1a16;
+  --color-night-3: #2c251f;
+  --color-pearl: #fbfaf7;
+  --color-veil: #f2eee7;
+  --color-mist: #e2dbcf;
+  --color-moon: #d8cfbf;
+  --color-dusk: #6b6256;
+  --color-gold: #c9a14a;
+  --color-gold-deep: #86601c;
+  --color-gold-hi: #efd994;
+  --color-ruby: #a3152f;
+
+  /* context-aware semantic colours (flip inside .on-dark) */
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+
+  --font-display: "Italiana", "Didot", "Bodoni 72", Georgia, serif;
+  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --ease-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-gem: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  --fg: #16120f;
+  --muted: #6b6256;
+  --line: rgb(22 18 15 / 0.14);
+  --line-strong: rgb(22 18 15 / 0.42);
+  --surface: #fbfaf7;
+  --surface-2: #f2eee7;
+  --header-h: 4.25rem;
+  --bar-h: 4.25rem;
+}
+
+@layer base {
+  html {
+    background: var(--color-pearl);
+    color: var(--color-night);
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: calc(var(--header-h) + 24px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    min-height: 100svh;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button {
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+  }
+  img,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold-deep);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  .on-dark :focus-visible {
+    outline-color: var(--color-gold);
+  }
+  ::selection {
+    background: var(--color-gold-hi);
+    color: var(--color-night);
+  }
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+/* Old "cut" helpers still used by a few screens: now soft corners instead of chamfers */
+@utility cut {
+  border-radius: var(--cut, 14px);
+}
+@utility cut-2 {
+  border-radius: var(--cut, 8px);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes slide-out-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes slide-out-left {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes slide-in-bottom {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes slide-out-bottom {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes slide-in-top {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes slide-out-top {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes glint-pulse {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(0.5) rotate(90deg);
+  }
+}
+@keyframes accordion-down {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+  }
+}
+@keyframes accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
+  }
+  to {
+    height: 0;
+  }
+}
+
+/* the hero stone is cut facet by facet, centre outwards, the first time it appears */
+@keyframes facet-in {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* One orchestrated moment: the hero opens like a door */
+@keyframes arch-open {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.1rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ring-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(201 161 74 / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 1.1rem rgb(201 161 74 / 0);
+  }
+}
+@keyframes drift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.45rem);
+  }
+}
+.arch-open {
+  animation: arch-open 1.1s var(--ease-quart) both;
+}
+.rise {
+  animation: rise 0.9s var(--ease-quart) both;
+  animation-delay: var(--d, 0ms);
+}
+.drift {
+  animation: drift 6s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+
+/* ── Header controls ──────────────────────────────────────── */
+@layer components {
+  .icon-btn {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    height: 2.75rem;
+    width: 2.75rem;
+    border-radius: 999px;
+    transition: background-color 0.2s;
+  }
+  .icon-btn:hover {
+    background: rgb(201 161 74 / 0.18);
+  }
+  .navlink {
+    position: relative;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+  }
+  .navlink::after {
+    content: "";
+    position: absolute;
+    left: 0.8rem;
+    right: 0.8rem;
+    bottom: 0.15rem;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--color-gold);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.35s var(--ease-quart);
+  }
+  .navlink:hover::after,
+  .navlink[aria-expanded="true"]::after,
+  .navlink[aria-current="page"]::after {
+    transform: scaleX(1);
+  }
+  .badge {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.1rem;
+    display: grid;
+    place-items: center;
+    min-width: 1.1rem;
+    height: 1.1rem;
+    padding: 0 0.28rem;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    background: var(--color-gold);
+    color: var(--color-night);
+  }
+}
+
+/* Component classes live in the components layer so Tailwind utilities (hidden, lg:hidden, px-4…) can always override them. */
+@layer components {
+  .on-dark {
+    --fg: #fbfaf7;
+    --muted: #b9ae9b;
+    --line: rgb(251 250 247 / 0.16);
+    --line-strong: rgb(251 250 247 / 0.45);
+    --surface: #16120f;
+    --surface-2: #1f1a16;
+    color: var(--fg);
+  }
+
+  /* ── Type scale ───────────────────────────────────────── */
+  .display-xl {
+    font-family: var(--font-display);
+    font-size: clamp(3.4rem, 9.2vw, 8.5rem);
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+  }
+  .display-l {
+    font-family: var(--font-display);
+    font-size: clamp(2.6rem, 6.2vw, 5.25rem);
+    line-height: 0.96;
+    letter-spacing: -0.015em;
+  }
+  .display-m {
+    font-family: var(--font-display);
+    font-size: clamp(2.1rem, 4.2vw, 3.5rem);
+    line-height: 1.02;
+    letter-spacing: -0.01em;
+  }
+  .h3 {
+    font-family: var(--font-sans);
+    font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.005em;
+  }
+  .lead {
+    font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+    line-height: 1.7;
+    color: var(--muted);
+  }
+  .small {
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+  .micro {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .prose-m p + p {
+    margin-top: 1em;
+  }
+  .prose-m {
+    max-width: 62ch;
+    line-height: 1.75;
+  }
+
+  /* ── Layout helpers ───────────────────────────────────── */
+  .container-x {
+    --gutter: clamp(1.25rem, 4vw, 3.5rem);
+    width: 100%;
+    max-width: 1520px;
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+  /* Horizontal scroll-snap row that bleeds to the screen edge inside a .container-x */
+  .rail {
+    display: flex;
+    gap: clamp(0.9rem, 2vw, 1.6rem);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-inline: calc(var(--gutter) * -1);
+    padding-inline: var(--gutter);
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    padding-bottom: 0.5rem;
+  }
+  .rail::-webkit-scrollbar {
+    display: none;
+  }
+  .rail > * {
+    flex: 0 0 var(--rail-item, 70%);
+    scroll-snap-align: start;
+    min-width: 0;
+  }
+  .under-header {
+    margin-top: calc(var(--header-h) * -1);
+    padding-top: var(--header-h);
+  }
+  .section-y {
+    padding-block: clamp(3.75rem, 8vw, 7.5rem);
+  }
+  .section-y-sm {
+    padding-block: clamp(2.5rem, 5vw, 4.5rem);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .skip-link {
+    position: fixed;
+    left: 1rem;
+    top: -4rem;
+    z-index: 200;
+    background: var(--color-night);
+    color: var(--color-pearl);
+    padding: 0.75rem 1.25rem;
+    border-radius: 999px;
+    transition: top 0.2s;
+  }
+  .skip-link:focus {
+    top: 1rem;
+  }
+  /* room at the bottom of the page for the phone tab bar */
+  .has-bar {
+    padding-bottom: calc(var(--bar-h) + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 1024px) {
+    .has-bar {
+      padding-bottom: 0;
+    }
+  }
+
+  /* ── The arch ─────────────────────────────────────────── */
+  .niche {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 999px 999px 1rem 1rem;
+  }
+  .niche-lg {
+    border-radius: 999px 999px 1.75rem 1.75rem;
+  }
+  /* a thin gold line that follows the arch, a little outside it */
+  .arch-ring {
+    position: relative;
+  }
+  .arch-ring::before {
+    content: "";
+    position: absolute;
+    inset: -0.55rem;
+    border: 1px solid var(--color-gold);
+    border-radius: 999px 999px 1.9rem 1.9rem;
+    opacity: 0.75;
+    pointer-events: none;
+    transition: inset 0.45s var(--ease-quart), opacity 0.3s;
+  }
+  .group:hover .arch-ring::before,
+  .arch-ring:hover::before {
+    inset: -0.8rem;
+    opacity: 1;
+  }
+  /* the price tag that hangs off a piece */
+  .hang {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.75rem 0.3rem 0.55rem;
+    border-radius: 0.4rem 999px 999px 0.4rem;
+    background: var(--color-night);
+    color: var(--color-pearl);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.01em;
+  }
+  .hang::before {
+    content: "";
+    width: 0.38rem;
+    height: 0.38rem;
+    border-radius: 50%;
+    background: var(--color-gold);
+    box-shadow: 0 0 0 1px rgb(251 250 247 / 0.5);
+  }
+  .hang-gold {
+    background: var(--color-gold);
+    color: var(--color-night);
+  }
+  .hang-gold::before {
+    background: var(--color-night);
+    box-shadow: none;
+  }
+  .hang-ruby {
+    background: var(--color-ruby);
+    color: var(--color-pearl);
+  }
+  .hang-light {
+    background: rgb(251 250 247 / 0.92);
+    color: var(--color-night);
+    backdrop-filter: blur(6px);
+  }
+  .hang-light::before {
+    background: var(--color-gold-deep);
+    box-shadow: none;
+  }
+  .glow-gold {
+    animation: ring-pulse 2.4s ease-out infinite;
+  }
+  /* a hairline that ends in a small diamond; used instead of boxes between sections */
+  .rule-gem {
+    position: relative;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-gold) 18%, var(--color-gold) 82%, transparent);
+  }
+  .rule-gem::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--color-gold);
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+  .velvet {
+    background:
+      radial-gradient(120% 90% at 50% 0%, var(--vel-hi, #3a2f27) 0%, var(--vel-mid, #1f1a16) 58%, var(--vel-lo, #120f0c) 100%);
+  }
+}
+
+/* ── Light pools behind pieces (tinted by the stone) ──────── */
+.pool {
+  background: radial-gradient(
+    115% 88% at 50% 38%,
+    var(--pool-hi) 0%,
+    var(--pool-mid) 56%,
+    var(--pool-lo) 100%
+  );
+}
+.pool-diamond {
+  --pool-hi: #fffefb;
+  --pool-mid: #f1ede6;
+  --pool-lo: #ddd6ca;
+}
+.pool-ruby {
+  --pool-hi: #fff6f5;
+  --pool-mid: #f6dedc;
+  --pool-lo: #e8c0bf;
+}
+.pool-emerald {
+  --pool-hi: #f6fbf6;
+  --pool-mid: #dcebdf;
+  --pool-lo: #bcd6c4;
+}
+.pool-sapphire {
+  --pool-hi: #f5f8fd;
+  --pool-mid: #dce6f4;
+  --pool-lo: #bfd0e8;
+}
+.pool-pearl {
+  --pool-hi: #fffaf6;
+  --pool-mid: #f5e9e2;
+  --pool-lo: #e6d3c8;
+}
+.pool-none {
+  --pool-hi: #fffdf8;
+  --pool-mid: #efe9dd;
+  --pool-lo: #ddd2bf;
+}
+.pool-night {
+  --pool-hi: #3d3127;
+  --pool-mid: #221b15;
+  --pool-lo: #110d0a;
+}
+
+/* ── Gem palettes: five tones, light → deep (used by <use> sprites) ── */
+/* Facet polygons live inside <symbol>s referenced with <use>. Selectors must not depend on
+   ancestors, so the classes sit on the polygons; the palette vars inherit from the <use>. */
+.gf {
+  stroke: var(--edge, rgb(26 22 70 / 0.22));
+  stroke-width: 0.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.gt0 {
+  fill: var(--t0);
+}
+.gt1 {
+  fill: var(--t1);
+}
+.gt2 {
+  fill: var(--t2);
+}
+.gt3 {
+  fill: var(--t3);
+}
+.gt4 {
+  fill: var(--t4);
+}
+.gem-diamond {
+  --t0: #ffffff;
+  --t1: #f0f3fb;
+  --t2: #d8dff1;
+  --t3: #b6c2e1;
+  --t4: #93a3d0;
+  --edge: rgb(88 100 156 / 0.38);
+}
+.gem-ruby {
+  --t0: #ffc2cf;
+  --t1: #f56a87;
+  --t2: #d82b52;
+  --t3: #a3123a;
+  --t4: #6a0725;
+  --edge: rgb(80 6 30 / 0.45);
+}
+.gem-emerald {
+  --t0: #c9f6dc;
+  --t1: #62d49e;
+  --t2: #1fa56f;
+  --t3: #0d7650;
+  --t4: #06452f;
+  --edge: rgb(4 50 33 / 0.45);
+}
+.gem-sapphire {
+  --t0: #cddbff;
+  --t1: #7690f4;
+  --t2: #3a58cf;
+  --t3: #22399c;
+  --t4: #11205f;
+  --edge: rgb(10 20 80 / 0.5);
+}
+.gem-none {
+  --t0: transparent;
+  --t1: transparent;
+  --t2: transparent;
+  --t3: transparent;
+  --t4: transparent;
+}
+
+/* Metal edge colours used by art strokes */
+.metal-yellow {
+  --m-edge: #8d5f10;
+  --m-hi: #fff7d9;
+}
+.metal-rose {
+  --m-edge: #9a5640;
+  --m-hi: #fff0e8;
+}
+.metal-white {
+  --m-edge: #7b8296;
+  --m-hi: #ffffff;
+}
+.metal-oxidised {
+  --m-edge: #1e2027;
+  --m-hi: #d5d9e2;
+}
+.metal-antique {
+  --m-edge: #5e4411;
+  --m-hi: #f3e6b4;
+}
+
+
+@layer components {
+  /* ── Buttons: pill, gold on hover ─────────────────────── */
+  .btn {
+    --btn-bg: var(--color-night);
+    --btn-bg-h: var(--color-gold-deep);
+    --btn-fg: var(--color-pearl);
+    --btn-fg-h: var(--color-pearl);
+    --btn-bd: transparent;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-height: 3rem;
+    padding: 0 1.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--btn-bd);
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+    font-family: var(--font-sans);
+    font-size: 0.9rem;
+    font-weight: 650;
+    letter-spacing: 0.005em;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.25s var(--ease-quart), color 0.25s, border-color 0.25s, transform 0.15s var(--ease-quart);
+  }
+  .btn:hover {
+    background: var(--btn-bg-h);
+    color: var(--btn-fg-h);
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn[disabled],
+  .btn[aria-disabled="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .btn-gold {
+    --btn-bg: var(--color-gold);
+    --btn-bg-h: var(--color-gold-hi);
+    --btn-fg: var(--color-night);
+    --btn-fg-h: var(--color-night);
+  }
+  .btn-light {
+    --btn-bg: var(--color-pearl);
+    --btn-bg-h: var(--color-gold-hi);
+    --btn-fg: var(--color-night);
+    --btn-fg-h: var(--color-night);
+  }
+  .btn-tonal {
+    --btn-bg: transparent;
+    --btn-bg-h: var(--color-night);
+    --btn-fg: var(--color-night);
+    --btn-fg-h: var(--color-pearl);
+    --btn-bd: var(--line-strong);
+  }
+  .btn-tonal-dark {
+    --btn-bg: transparent;
+    --btn-bg-h: var(--color-pearl);
+    --btn-fg: var(--color-pearl);
+    --btn-fg-h: var(--color-night);
+    --btn-bd: rgb(251 250 247 / 0.45);
+  }
+  .btn-sm {
+    min-height: 2.5rem;
+    padding: 0 1.2rem;
+    font-size: 0.84rem;
+  }
+  .btn-lg {
+    min-height: 3.5rem;
+    padding: 0 2.2rem;
+    font-size: 0.975rem;
+  }
+  .btn-block {
+    display: flex;
+    width: 100%;
+  }
+  /* text link with a drawn underline */
+  .link-u {
+    background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+    padding-bottom: 3px;
+    transition: background-size 0.4s var(--ease-quart), background-position 0.4s var(--ease-quart);
+  }
+  .link-u:hover {
+    background-size: 0 1px;
+    background-position: 100% 100%;
+  }
+  .link-quiet {
+    transition: opacity 0.2s;
+  }
+  .link-quiet:hover {
+    opacity: 0.6;
+  }
+
+  /* ── Forms ────────────────────────────────────────────── */
+  .field-label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-size: 0.8125rem;
+    font-weight: 650;
+    color: var(--fg);
+  }
+  .field {
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.7rem 1rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 0.8rem;
+    background: color-mix(in srgb, var(--surface) 55%, white);
+    color: var(--fg);
+    font-size: 1rem;
+    line-height: 1.4;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .field::placeholder {
+    color: var(--muted);
+    opacity: 0.8;
+  }
+  .field:hover {
+    border-color: var(--fg);
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-gold-deep);
+    box-shadow: 0 0 0 3px rgb(201 161 74 / 0.4);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-ruby);
+  }
+  .on-dark .field {
+    background: rgb(251 250 247 / 0.08);
+    border-color: rgb(251 250 247 / 0.35);
+  }
+  .on-dark .field:focus {
+    border-color: var(--color-gold);
+    box-shadow: 0 0 0 3px rgb(201 161 74 / 0.35);
+  }
+  .field-error {
+    margin-top: 0.35rem;
+    font-size: 0.8125rem;
+    font-weight: 550;
+    color: var(--color-ruby);
+  }
+  .on-dark .field-error {
+    color: #ff9db0;
+  }
+
+  .tab {
+    position: relative;
+    padding: 0.85rem 0;
+    font-weight: 600;
+    color: var(--muted);
+    transition: color 0.2s;
+  }
+  .tab:hover,
+  .tab[data-state="active"] {
+    color: var(--fg);
+  }
+  .tab[data-state="active"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--color-gold);
+  }
+  /* product page buy panel: stick by the top if it fits the screen, otherwise by the bottom */
+  .buy-sticky {
+    align-self: start;
+  }
+  @media (min-width: 1024px) {
+    .buy-sticky {
+      position: sticky;
+      top: min(calc(var(--header-h) + 1.25rem), calc(100svh - var(--buy-h, 0px) - 1.25rem));
+    }
+  }
+
+  /* selectable chips (finish, size, filters) */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fg);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  .chip:hover {
+    border-color: var(--fg);
+  }
+  .chip[aria-pressed="true"],
+  .chip[aria-checked="true"],
+  .chip[data-active="true"] {
+    background: var(--fg);
+    color: var(--surface);
+    border-color: var(--fg);
+  }
+  .chip[disabled] {
+    opacity: 0.4;
+    pointer-events: none;
+    text-decoration: line-through;
+  }
+}
+
+/* ── Drawers / overlays (Radix Dialog data-state) ─────────── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgb(20 16 13 / 0.6);
+  backdrop-filter: blur(2px);
+}
+.overlay[data-state="open"] {
+  animation: fade-in 0.3s var(--ease-quart);
+}
+.overlay[data-state="closed"] {
+  animation: fade-out 0.22s ease-in forwards;
+}
+.drawer {
+  position: fixed;
+  z-index: 100;
+  background: var(--color-pearl);
+  color: var(--color-night);
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.drawer-right {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(100vw, 30rem);
+}
+.drawer-left {
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(100vw, 30rem);
+}
+.drawer-bottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 92svh;
+  border-top-left-radius: 0;
+}
+.drawer-top {
+  left: 0;
+  right: 0;
+  top: 0;
+  max-height: 100svh;
+}
+.drawer-right[data-state="open"] {
+  animation: slide-in-right 0.42s var(--ease-quart);
+}
+.drawer-right[data-state="closed"] {
+  animation: slide-out-right 0.26s ease-in forwards;
+}
+.drawer-left[data-state="open"] {
+  animation: slide-in-left 0.42s var(--ease-quart);
+}
+.drawer-left[data-state="closed"] {
+  animation: slide-out-left 0.26s ease-in forwards;
+}
+.drawer-bottom[data-state="open"] {
+  animation: slide-in-bottom 0.42s var(--ease-quart);
+}
+.drawer-bottom[data-state="closed"] {
+  animation: slide-out-bottom 0.26s ease-in forwards;
+}
+.drawer-top[data-state="open"] {
+  animation: slide-in-top 0.4s var(--ease-quart);
+}
+.drawer-top[data-state="closed"] {
+  animation: slide-out-top 0.24s ease-in forwards;
+}
+.modal {
+  position: fixed;
+  z-index: 100;
+  left: 50%;
+  top: 50%;
+  width: min(92vw, 40rem);
+  max-height: 88svh;
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  background: var(--color-pearl);
+  color: var(--color-night);
+  outline: none;
+}
+.modal[data-state="open"] {
+  animation: modal-in 0.35s var(--ease-quart);
+}
+.modal[data-state="closed"] {
+  animation: fade-out 0.2s ease-in forwards;
+}
+.facet-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: facet-in 0.9s var(--ease-quart) both;
+  animation-delay: var(--fd, 0ms);
+}
+
+/* glints in art only move when a person hovers/focuses the piece */
+.art-glint {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.9;
+}
+.group:hover .art-glint,
+.group:focus-within .art-glint,
+.art-live .art-glint {
+  animation: glint-pulse 2.4s var(--ease-gem) infinite;
+  animation-delay: var(--gd, 0s);
+}
+
+.acc-content[data-state="open"] {
+  animation: accordion-down 0.32s var(--ease-quart);
+}
+.acc-content[data-state="closed"] {
+  animation: accordion-up 0.26s var(--ease-quart);
+}
+
+/* Lamp: a soft pointer-following light for dark sections */
+/* Lamp: a soft pointer-following light for dark sections */
+.lamp {
+  background-image: radial-gradient(520px circle at var(--mx, 70%) var(--my, 30%), rgb(239 217 148 / 0.13), transparent 62%);
+}
+
+@keyframes walk-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes walk-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.walk-panel {
+  animation: walk-in-right 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (max-width: 767px) {
+  .walk-panel {
+    animation-name: walk-in-up;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .walk-panel {
+    animation: none;
+  }
+}
