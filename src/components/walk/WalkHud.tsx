@@ -63,10 +63,10 @@ export function TopBar({ onLeave, roomName, roomColor, bagCount, onBag, chatOpen
 export function HelpCard({ onClose }: { onClose: () => void }) {
   const rows: [string, string][] = [
     ['Walk', 'Tap the floor or a wall'],
-    ['Look around', 'Tap the round arrows at the bottom'],
+    ['Look around', 'Drag the picture, or tap the round arrows'],
     ['Open a piece', 'Tap it on the shelf'],
     ['Posters and signs', 'Tap them to see the pieces'],
-    ['Go to a room', 'Open the map and tap a room'],
+    ['Go to a room', 'Tap its name at the bottom'],
     ['On a keyboard', 'W A S D or the arrow keys, Esc to step back'],
   ];
   return (
@@ -139,6 +139,36 @@ export function MapCard({ layout, subscribe, onRoom, onClose, sheet }: { layout:
   );
 }
 
+/* ───────────────────────────── room bar ───────────────────────────── */
+
+/** One tap to be walked into any room: the names sit along the bottom of the picture. */
+export function RoomBar({ layout, current, onRoom, onCounter }: { layout: Layout; current: string | null; onRoom: (roomId: string) => void; onCounter: () => void }) {
+  const chip = 'pointer-events-auto inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[0.9375rem] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold-hi';
+  return (
+    <nav aria-label="Rooms" className="pointer-events-none absolute inset-x-0 bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] z-20 flex justify-center px-3 sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-28">
+      <ul className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-night/75 p-1 ring-1 ring-gold/30 backdrop-blur-md [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {layout.rooms.map((r) => {
+          const on = current === r.room.id;
+          return (
+            <li key={r.room.id} className="shrink-0">
+              <button type="button" onClick={() => onRoom(r.room.id)} aria-current={on ? 'true' : undefined} className={cn(chip, on ? 'bg-pearl text-night' : 'text-pearl hover:bg-pearl/15')}>
+                <span className="h-2.5 w-2.5 shrink-0 rotate-45" style={{ background: roomThemes[r.room.theme].accent }} aria-hidden="true" />
+                {r.room.name.split(' ')[0]}
+              </button>
+            </li>
+          );
+        })}
+        <li className="shrink-0">
+          <button type="button" onClick={onCounter} className={cn(chip, 'text-gold-hi hover:bg-pearl/15')}>
+            <IconSparkle size={16} />
+            Counter
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
 /* ───────────────────────────── turn arrows ───────────────────────────── */
 
 const TURN_STEP = 0.95; // radians, about 55 degrees
@@ -162,7 +192,7 @@ export function TurnPad({ onTurn }: { onTurn: (rad: number) => void }) {
       timer.current = window.setInterval(() => onTurn(dir * TURN_STEP), 250);
     }, 360);
   };
-  const btn = 'pointer-events-auto absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-20 grid h-14 w-14 touch-none select-none place-items-center rounded-full bg-night/65 text-pearl ring-1 ring-pearl/35 backdrop-blur-sm transition-colors hover:bg-night active:bg-gold active:text-night focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moon';
+  const btn = 'pointer-events-auto absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-20 grid h-12 w-12 sm:h-14 sm:w-14 touch-none select-none place-items-center rounded-full bg-night/65 text-pearl ring-1 ring-pearl/35 backdrop-blur-sm transition-colors hover:bg-night active:bg-gold active:text-night focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moon';
   return (
     <>
       <button type="button" aria-label="Look left" className={cn(btn, 'left-4 sm:left-6')} onPointerDown={press(1)} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop} onClick={(e) => e.detail === 0 && onTurn(TURN_STEP)} onContextMenu={(e) => e.preventDefault()}>
@@ -203,7 +233,7 @@ export function HoverLabel({ info, labelRef }: { info: HoverInfo | null; labelRe
 
 export function Hint({ children, show }: { children: ReactNode; show: boolean }) {
   return (
-    <div className={cn('pointer-events-none absolute inset-x-0 bottom-[max(5.75rem,calc(env(safe-area-inset-bottom)+4.75rem))] z-10 flex justify-center px-4 transition-opacity duration-700 sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))]', show ? 'opacity-100' : 'opacity-0')} aria-hidden={!show}>
+    <div className={cn('pointer-events-none absolute inset-x-0 bottom-[max(9.75rem,calc(env(safe-area-inset-bottom)+8.75rem))] z-10 flex justify-center px-4 transition-opacity duration-700 sm:bottom-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))]', show ? 'opacity-100' : 'opacity-0')} aria-hidden={!show}>
       <p className="bg-night/75 px-4 py-2.5 text-center text-[0.9375rem] text-pearl backdrop-blur-md">{children}</p>
     </div>
   );

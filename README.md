@@ -8,7 +8,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · three.js
 
 **For shoppers**
 - `/` Home: jet-black hero with an arch that opens onto the shop, shop by gender, category, colour, popular and new pieces, a 20% welcome code for the newsletter.
-- `/walk` **Go to shop**: the walk-in 3D shop. Tap or drag to move (no joystick), tap a piece to see it up close with finishes, price and stock, add to bag from the shelf, ask Meera the shopkeeper for help. Rooms, shelves, posters and mirrors all come from the admin.
+- `/walk` **Go to shop**: the walk-in 3D shop, built as a small arcade: a vaulted hall with columns, arched doorways, domed rooms and chandeliers. Tap the floor to walk, drag to look around (it never walks by accident), or tap a room name on the bar at the bottom to be walked straight in. Tap a piece to see it up close with finishes, price and stock, add to bag from the shelf, ask Meera the shopkeeper for help. Rooms, shelves, posters and mirrors all come from the admin. The architecture lives in `src/components/walk/arch.ts` (arches, vault, dome geometry) and `world.ts`.
 - `/shop`, `/shop/[category]`: browse with filters (room, type, stone, finish, style, occasion, price, who it is for), sort, search.
 - `/product/[slug]`: gallery, finishes and stones, size guide, delivery date by pincode, "see it on the shelf".
 - Bag drawer, `/cart`, `/checkout` (cash on delivery, or UPI and card by WhatsApp link), order success, `/track` (order number plus phone), `/wishlist`, `/contact`.

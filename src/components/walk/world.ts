@@ -11,9 +11,10 @@ import { roomThemes } from '@/data/meta';
 import { livePromos } from '@/data/model';
 import type { Product, Promo, PromoTheme } from '@/data/types';
 import { loadImage, loadProductPicture } from './artimg';
+import { arcOf, archBand, archFill, archSoffit, ceilingWithHole, domeGeo, vaultBand, vaultCap, vaultGeo } from './arch';
 import { Kit } from './kit';
-import { CARD_H, CARD_W, DOOR_H, DOOR_W, HALL_HALF, ISLAND_D, ISLAND_L, ISLAND_TRAY_Y, ROOM_D, ROOM_W, UNIT_D, UNIT_W, WALL_H, promoSpots, type Layout, type RoomLayout, type SlotLayout, type Spot, type UnitLayout, type Wall } from './layout';
-import { bubbleTexture, brandBoardTexture, cardTexture, carpetTexture, clothMaps, glowTexture, marbleMaps, mirrorTexture, mixHex, outlineTexture, plaqueTexture, plasterMaps, promoTexture, ringTexture, shaftTexture, sheenTexture, softBlobTexture, wallShadeTexture, wallWashTexture, woodMaps, type CardTex, type Fonts, type PromoTex, type SurfaceMaps } from './textures';
+import { CARD_H, CARD_W, COLUMN_R, DOOR_W, HALL_H, HALL_HALF, ISLAND_D, ISLAND_L, ISLAND_TRAY_Y, LOBBY, ROOM_D, ROOM_W, TAIL, UNIT_D, UNIT_W, WALL_H, WALL_T, promoSpots, type Layout, type RoomLayout, type SlotLayout, type Spot, type UnitLayout, type Wall } from './layout';
+import { bubbleTexture, brandBoardTexture, cardTexture, carpetTexture, clothMaps, domeTexture, glowTexture, marbleMaps, medallionTexture, mirrorTexture, mixHex, outlineTexture, plaqueTexture, plasterMaps, promoTexture, ringTexture, shaftTexture, sheenTexture, softBlobTexture, wallShadeTexture, wallWashTexture, woodMaps, type CardTex, type Fonts, type PromoTex, type SurfaceMaps } from './textures';
 
 export interface WorldOptions {
   fonts: Fonts;
@@ -79,6 +80,19 @@ const EXT = '#221b15';
 const BRASS = '#E3B865';
 const WT = 1.2; // wallpaper tile, metres
 const LIGHT_I = 11;
+/** the hall is roofed by a shallow barrel vault that springs at HS and peaks at HALL_H */
+const HS = 3.1;
+const VAULT = HALL_H - HS;
+/** doorways are flat arches: straight up to the spring line, then a shallow rise */
+const D_SP = 2.0;
+const D_RISE = 0.5;
+/** the front opening is a taller arch */
+const F_W = 2.2;
+const F_SP = 2.1;
+const F_RISE = 0.55;
+/** every room has a shallow painted dome in its ceiling */
+const DOME_A = 1.55;
+const DOME_H = 0.5;
 
 const col = (c: string | number) => new THREE.Color(c);
 const css = (c: string | number) => `#${col(c).getHexString()}`;
@@ -95,6 +109,8 @@ class Batch {
     let p = this.parts.get(key);
     if (!p) this.parts.set(key, (p = { mat, cast, geos: [] }));
     const g = geo.clone();
+    // merging needs every piece indexed or none of them: give the unindexed ones (extrusions, gems) a trivial index
+    if (!g.index) g.setIndex(Array.from({ length: g.getAttribute('position').count }, (_, i) => i));
     g.applyMatrix4(m);
     p.geos.push(g);
   }
@@ -217,6 +233,7 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
     kit.mat(key, () => new THREE.MeshBasicMaterial({ map: kit.own(map), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, ...extra }));
   const sheenMat = addMat('sheen', sheenTexture(), { opacity: 0.5 });
   const washMat = addMat('wash', wallWashTexture());
+  const washSoft = addMat('washsoft', wallWashTexture(), { opacity: 0.55 });
   const streakMat = addMat('streak', glowTexture('rgba(255,240,222,0.3)', 'rgba(255,240,222,0)'));
   const decalMap = { sq: kit.own(softBlobTexture(false)), round: kit.own(softBlobTexture(true)), edge: kit.own(wallShadeTexture()) };
   const decalMat = (k: 'sq' | 'round' | 'edge', op: number) =>
@@ -331,11 +348,13 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
     sun.shadow.normalBias = 0.03;
     scene.add(sun, sun.target);
   }
+  // the lamps that really light the shop hang under the chandeliers: one in the lobby, one in every bay, one in every room
   const anchors: THREE.Vector3[] = [];
-  const hallLamps: number[] = [];
-  for (let z = -2.4; z > -layout.length + 1; z -= 4.6) hallLamps.push(z);
-  for (const z of hallLamps) anchors.push(new THREE.Vector3(0, 2.3, z));
-  for (const r of layout.rooms) anchors.push(new THREE.Vector3(r.center.x, 2.45, r.zc));
+  const slotsAlong = Math.max(1, Math.round((layout.length - LOBBY - TAIL) / ROOM_D));
+  const bays = Array.from({ length: slotsAlong }, (_, k) => -(LOBBY + k * ROOM_D + ROOM_D / 2));
+  anchors.push(new THREE.Vector3(0, 2.75, -LOBBY / 2));
+  for (const z of bays) anchors.push(new THREE.Vector3(0, 2.85, z));
+  for (const r of layout.rooms) anchors.push(new THREE.Vector3(r.center.x, 2.85, r.zc));
   const K = o.lite ? 3 : 5;
   const lights = Array.from({ length: K }, () => {
     const light = new THREE.PointLight('#ffd8ae', 0, 10, 2);
@@ -352,8 +371,36 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
   const hallFloor = marbleFloor('#f3ede2', '#d9cdb7', 'hall');
   pl(shellB, hallFloor, hallW, L, [0, 0, -L / 2], [-Math.PI / 2, 0, 0], { tu: 1.8, cast: false });
   const runner = kit.mat('runner', () => new THREE.MeshStandardMaterial({ map: kit.own(carpetTexture('#17130f', '#E3B865', 1)), roughness: 0.95 }));
-  pl(shellB, runner, 1.3, L - 1.0, [0, 0.006, -L / 2 - 0.1], [-Math.PI / 2, 0, 0], { tu: 1.3, tv: 2.6, cast: false });
-  pl(shellB, ceilMat('#f5efe4'), hallW, L, [0, WALL_H, -L / 2], [Math.PI / 2, 0, 0], { cast: false, tu: WT });
+  const medal = kit.mat('medallion', () => new THREE.MeshStandardMaterial({ map: kit.own(medallionTexture()), transparent: true, roughness: 0.4, metalness: 0.05, envMapIntensity: 0.8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  // the runner stops short of an inlaid medallion in front of every pair of doorways
+  {
+    const MED = 1.2;
+    const strip = (a: number, b: number) => {
+      if (a - b > 0.2) pl(shellB, runner, 1.3, a - b, [0, 0.006, (a + b) / 2], [-Math.PI / 2, 0, 0], { tu: 1.3, tv: 2.6, cast: false });
+    };
+    let top = -0.9;
+    for (const zb of bays) {
+      strip(top, zb + MED);
+      pl(shellB, medal, MED * 2, MED * 2, [0, 0.008, zb], [-Math.PI / 2, 0, 0], { cast: false });
+      top = zb - MED;
+    }
+    strip(top, -L + 0.5);
+  }
+  // a dark marble border with a brass line along both walls
+  const borderM = marbleFloor('#2a241f', '#3b332c', 'border');
+  for (const sx of [-1, 1]) {
+    pl(shellB, borderM, 0.3, L - 0.2, [sx * (HALL_HALF - 0.25), 0.004, -L / 2 - 0.1], [-Math.PI / 2, 0, 0], { tu: 1.8, cast: false });
+    bx(shellB, brass, [0.014, 0.004, L - 0.2], [sx * (HALL_HALF - 0.415), 0.005, -L / 2 - 0.1], { cast: false });
+  }
+  // a shallow barrel vault with a rib over every pier, closed at both ends, and a cove glow along the springing
+  const vault = arcOf((HALL_HALF - 0.1) * 2, VAULT);
+  const vaultY = (x: number) => HS + vault.cy + Math.sqrt(vault.R * vault.R - x * x);
+  const ribM = M('#f3ecde', 0.5);
+  shellB.add(vaultGeo(HALL_HALF - 0.1, VAULT, L - 0.2, WT), ceilMat('#ece3d1'), xf([0, HS, -0.2]), false);
+  shellB.add(vaultCap(HALL_HALF - 0.1, VAULT, WT), hallP, xf([0, HS, -0.202], [0, Math.PI, 0]), false);
+  shellB.add(vaultCap(HALL_HALF - 0.1, VAULT, WT), hallP, xf([0, HS, -L + 0.002]), false);
+  for (let k = 0; k <= slotsAlong; k++) shellB.add(archBand((HALL_HALF - 0.1) * 2, VAULT, 0.1, 0.16, true), ribM, xf([0, HS, -(LOBBY + k * ROOM_D)]), false);
+  for (const sx of [-1, 1] as const) shellB.add(vaultBand(HALL_HALF - 0.1, VAULT, L - 0.4, 1.1, sx), washSoft, xf([0, HS, -0.3]), false);
 
   const ext = paper(EXT, 1.1);
   const faceMats = (w: Wall): (THREE.Material | null)[] => {
@@ -363,6 +410,7 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
     if (w.kind === 'hall' || w.kind === 'lintel') {
       const m: THREE.Material[] = [hallP, hallP, hallP, w.kind === 'lintel' ? M(th?.trim ?? '#E8DCC0', 0.5) : hallP, hallP, hallP];
       m[w.side > 0 ? 0 : 1] = roomP;
+      if (w.z1 > -0.01) m[4] = ext; // the end that faces the street
       return m;
     }
     if (w.kind === 'far') {
@@ -383,6 +431,7 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
   const crownH = M('#f3ecde', 0.5);
   const wainM = paper('#201a15', 0.9);
   for (const w of layout.walls) {
+    if (w.kind === 'lintel' || (w.kind === 'front' && w.y0 > 0)) continue; // arches close these openings
     const inRoom = w.room >= 0 && (w.kind === 'far' || w.kind === 'cross');
     const b = inRoom ? roomB[w.room] : shellB;
     const len = w.z1 - w.z0;
@@ -421,43 +470,41 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
       else bx(b, M(th.trim, 0.5), [w.x1 - w.x0, 0.14, 0.03], [cx, 0.07, w.z0 < r.zc ? w.z1 + 0.015 : w.z0 - 0.015]);
     }
   }
-  // crown moulding round the hall, a warm cove under it, light washing down the walls
-  for (const sx of [-1, 1]) {
+  // a cornice round the hall where the vault springs, with the cove light washing the vault and the walls
+  for (const sx of [-1, 1] as const) {
     const xi = sx * (HALL_HALF - 0.1);
-    bx(shellB, crownH, [0.075, 0.075, L - 0.2], [xi - sx * 0.0375, WALL_H - 0.0375, -L / 2 - 0.1], { cast: false });
-    bx(shellB, brass, [0.04, 0.02, L - 0.2], [xi - sx * 0.02, WALL_H - 0.085, -L / 2 - 0.1], { cast: false });
-    bx(shellB, led, [0.05, 0.03, L - 0.4], [sx * (HALL_HALF - 0.16), WALL_H - 0.12, -L / 2], { cast: false });
-    pl(shellB, washMat, L - 0.4, 0.42, [xi - sx * 0.006, WALL_H - 0.31, -L / 2], [0, -sx * (Math.PI / 2), 0], { cast: false });
+    bx(shellB, crownH, [0.1, 0.07, L - 0.2], [xi - sx * 0.05, HS - 0.035, -L / 2 - 0.1], { cast: false });
+    bx(shellB, crownH, [0.06, 0.05, L - 0.2], [xi - sx * 0.03, HS - 0.095, -L / 2 - 0.1], { cast: false });
+    bx(shellB, brass, [0.012, 0.02, L - 0.2], [xi - sx * 0.106, HS - 0.04, -L / 2 - 0.1], { cast: false });
+    pl(shellB, washSoft, L - 0.4, 0.6, [xi - sx * 0.006, HS - 0.42, -L / 2], [0, -sx * (Math.PI / 2), 0], { cast: false });
   }
-  bx(shellB, crownH, [hallW - 0.2, 0.075, 0.075], [0, WALL_H - 0.0375, -L + 0.0375], { cast: false });
-  bx(shellB, crownH, [hallW - 0.2, 0.075, 0.075], [0, WALL_H - 0.0375, -0.2 - 0.0375], { cast: false });
+  bx(shellB, crownH, [hallW - 0.2, 0.07, 0.07], [0, HS - 0.035, -L + 0.035], { cast: false });
+  bx(shellB, crownH, [hallW - 0.2, 0.07, 0.07], [0, HS - 0.035, -0.2 - 0.035], { cast: false });
   edgeShade(shellB, 0, -L, 0, -1, hallW - 0.2, 0.55, 0.85);
-  // recessed downlights: a trim ring, a lit lens, and the light streaking the polished floor
   const trimRing = M('#f1ece6', 0.4);
-  for (let z = -1.2; z > -L + 0.6; z -= 2.3)
-    for (const sx of [-0.8, 0.8]) {
-      cyl(shellB, trimRing, 0.115, 0.115, 0.014, [sx, WALL_H - 0.007, z], { cast: false });
-      cyl(shellB, B('#fff1d2'), 0.078, 0.078, 0.014, [sx, WALL_H - 0.012, z], { cast: false });
-      pl(shellB, streakMat, 0.5, 2.6, [sx, 0.014, z], [-Math.PI / 2, 0, 0], { cast: false });
-    }
 
   // the front: brand board on a parapet, doormat, street, neighbours
   const board = kit.own(brandBoardTexture(o.fonts, o.brand, o.line));
-  bx(shellB, M('#16120f', 0.7), [hallW + 0.7, 1.15, 0.3], [0, WALL_H + 0.575, -0.1]);
-  bx(shellB, brass, [hallW + 0.8, 0.07, 0.4], [0, WALL_H + 1.18, -0.08]);
-  pl(shellB, signMat(board), 3.5, 3.5 * (560 / 2048), [0, WALL_H + 0.56, 0.062], [0, 0, 0], { cast: false });
+  bx(shellB, M('#16120f', 0.7), [hallW + 0.7, 1.15, 0.3], [0, HALL_H + 0.575, -0.1]);
+  bx(shellB, brass, [hallW + 0.8, 0.07, 0.4], [0, HALL_H + 1.18, -0.08]);
+  pl(shellB, signMat(board), 3.5, 3.5 * (560 / 2048), [0, HALL_H + 0.56, 0.062], [0, 0, 0], { cast: false });
   // gooseneck lamps over the sign, and a brass frame round the doorway
-  pl(shellB, washMat, 3.5, 0.78, [0, WALL_H + 0.66, 0.07], [0, 0, 0], { cast: false });
+  pl(shellB, washMat, 3.5, 0.78, [0, HALL_H + 0.66, 0.07], [0, 0, 0], { cast: false });
   const lampM = M('#2c241c', 0.5);
   for (const lx of [-1.2, 0, 1.2]) {
-    bx(shellB, lampM, [0.02, 0.1, 0.02], [lx, WALL_H + 1.265, 0.1], { cast: false });
-    bx(shellB, lampM, [0.02, 0.02, 0.36], [lx, WALL_H + 1.32, 0.28], { cast: false });
-    shellB.add(kit.geo('dome', () => new THREE.SphereGeometry(0.2, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)), brass, xf([lx, WALL_H + 1.22, 0.46], [0, 0, 0], undefined, 0.38), false);
-    ball(shellB, B('#fff1d0'), 0.028, [lx, WALL_H + 1.235, 0.46]);
-    halo(shell, lx, WALL_H + 1.22, 0.46, 0.6);
+    bx(shellB, lampM, [0.02, 0.1, 0.02], [lx, HALL_H + 1.265, 0.1], { cast: false });
+    bx(shellB, lampM, [0.02, 0.02, 0.36], [lx, HALL_H + 1.32, 0.28], { cast: false });
+    shellB.add(kit.geo('dome', () => new THREE.SphereGeometry(0.2, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)), brass, xf([lx, HALL_H + 1.22, 0.46], [0, 0, 0], undefined, 0.38), false);
+    ball(shellB, B('#fff1d0'), 0.028, [lx, HALL_H + 1.235, 0.46]);
+    halo(shell, lx, HALL_H + 1.22, 0.46, 0.6);
   }
-  for (const sx of [-1, 1]) bx(shellB, brass, [0.06, DOOR_H, 0.2], [sx * 1.07, DOOR_H / 2, -0.1]);
-  bx(shellB, brass, [2.2, 0.08, 0.2], [0, DOOR_H - 0.04, -0.1]);
+  // the entrance is an arch: brass-framed and dark outside, plaster inside
+  shellB.add(archFill(F_W, F_RISE, HALL_H - F_SP, WT), ext, xf([0, F_SP, 0.001]), false);
+  shellB.add(archFill(F_W, F_RISE, HS - F_SP, WT), hallP, xf([0, F_SP, -0.201], [0, Math.PI, 0]), false);
+  shellB.add(archSoffit(F_W, F_RISE, 0.2, WT), brass, xf([0, F_SP, -0.1]), false);
+  shellB.add(archBand(F_W, F_RISE, 0.08, 0.12), brass, xf([0, F_SP, 0.06]));
+  for (const sx of [-1, 1]) bx(shellB, brass, [0.08, F_SP, 0.12], [sx * (F_W / 2 + 0.04), F_SP / 2, 0.06]);
+  bx(shellB, M('#2a2118', 0.5), [hallW + 0.5, 0.14, 0.24], [0, HALL_H + 0.02, 0.0]);
   bx(shellB, brass, [2.2, 0.018, 0.36], [0, 0.009, -0.05], { cast: false });
   pl(shellB, cloth('#2b231c', 1.2), 3.0, 1.5, [0, 0.006, 1.1], [-Math.PI / 2, 0, 0], { cast: false, tu: 0.3 });
   pl(shellB, cloth('#17130f', 1.2), 2.7, 1.2, [0, 0.009, 1.1], [-Math.PI / 2, 0, 0], { cast: false, tu: 0.3 });
@@ -467,7 +514,7 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
   const glow = kit.mat('lampglow', () => new THREE.MeshBasicMaterial({ map: kit.own(glowTexture('rgba(255,226,170,0.55)', 'rgba(255,226,170,0)')), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   for (const sx of [-1, 1]) {
     const bxc = sx * (HALL_HALF + 0.2 + 4.2);
-    bx(shellB, M(sx < 0 ? '#2a231c' : '#30281f', 0.95), [8.4, 5.2, 8], [bxc, 2.6, -4]);
+    bx(shellB, M(sx < 0 ? '#2a231c' : '#30281f', 0.95), [8.4, 5.2, LOBBY - 0.4], [bxc, 2.6, -(LOBBY - 0.4) / 2]);
     const wf = M('#b79d62', 0.6);
     for (let i = 0; i < 3; i++) {
       const wx = bxc - 2.6 + i * 2.6;
@@ -483,17 +530,100 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
     plane(shell, glow, 5, 5, [px, 1.9, 2.5]);
   }
 
-  // hall ornaments: pendants
-  for (const z of hallLamps) {
-    bx(shellB, M('#2c241c'), [0.012, 0.5, 0.012], [0, WALL_H - 0.25, z], { cast: false });
-    b2dome(shellB, 0, WALL_H - 0.56, z);
-    ball(shellB, B('#fff1d0'), 0.075, [0, WALL_H - 0.62, z]);
-    halo(shell, 0, WALL_H - 0.62, z, 1.2);
-    pool(shell, 0, z, 5);
+  /* ───────────── chandeliers, wall lamps, columns, domes ───────────── */
+  const crystalMat = kit.mat('crystal', () => new THREE.MeshStandardMaterial({ color: '#fff6e6', emissive: '#ffe2b4', emissiveIntensity: 0.7, roughness: 0.1, metalness: 0.15, flatShading: true, envMap: o.env, envMapIntensity: 2 }));
+  const candleM = M('#f4ecd8', 0.5);
+  const flameM = B('#fff0cc');
+  const colM = M('#efe6d3', 0.4);
+  const dropGeo = kit.geo('drop', () => new THREE.OctahedronGeometry(0.04));
+  const sball = (b: Batch, mat: THREE.Material, r: number, p: V3, sc: V3 | number = 1) =>
+    b.add(kit.geo('ball', () => new THREE.SphereGeometry(1, 14, 10)), mat, xf(p, [0, 0, 0], undefined, typeof sc === 'number' ? sc * r : [sc[0] * r, sc[1] * r, sc[2] * r]), false);
+  /** a brass ring chandelier: candles round the rim, crystal drops below, a chain up to the ceiling and a soft glow */
+  function chandelier(b: Batch, parent: THREE.Object3D, x: number, z: number, topY: number, y: number, R: number, arms: number, tiers: boolean, poolSize: number) {
+    const ring = (rr: number, ry: number) => b.add(kit.geo(`chring:${rr.toFixed(2)}`, () => new THREE.TorusGeometry(rr, 0.011, 6, 40)), brass, xf([x, ry, z], [Math.PI / 2, 0, 0]), false);
+    const chain = topY - y - 0.16;
+    cyl(b, brass, 0.0035, 0.0035, chain, [x, y + 0.16 + chain / 2, z], { seg: 6, cast: false });
+    cyl(b, brass, 0.075, 0.05, 0.05, [x, topY - 0.025, z], { seg: 14, cast: false });
+    sball(b, brass, 0.05, [x, y + 0.12, z], [1, 1.5, 1]);
+    sball(b, brass, 0.06, [x, y + 0.02, z]);
+    ring(R, y);
+    const crown = (rr: number, ry: number, n: number, drops: boolean, phase: number) => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + phase;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const px = x + ca * rr;
+        const pz = z + sa * rr;
+        bx(b, brass, [rr, 0.012, 0.012], [x + (ca * rr) / 2, ry + 0.01, z + (sa * rr) / 2], { ry: -a, cast: false });
+        cyl(b, brass, 0.02, 0.011, 0.034, [px, ry + 0.022, pz], { seg: 8, cast: false });
+        cyl(b, candleM, 0.0105, 0.0105, 0.085, [px, ry + 0.082, pz], { seg: 6, cast: false });
+        sball(b, flameM, 0.016, [px, ry + 0.14, pz], [0.8, 1.5, 0.8]);
+        if (drops && !o.lite) {
+          b.add(dropGeo, crystalMat, xf([px, ry - 0.05, pz], [0, 0, 0], undefined, [1, 2.1, 1]), false);
+          b.add(dropGeo, crystalMat, xf([x + ca * rr * 0.6, ry - 0.2, z + sa * rr * 0.6], [0, 0, 0], undefined, [1.2, 2.6, 1.2]), false);
+        }
+      }
+    };
+    crown(R, y, arms, true, 0.2);
+    if (tiers) {
+      ring(R * 0.5, y + 0.3);
+      crown(R * 0.5, y + 0.3, 6, false, 0);
+    }
+    if (!o.lite) b.add(dropGeo, crystalMat, xf([x, y - 0.1, z], [0, 0, 0], undefined, [2.2, 6, 2.2]), false);
+    halo(parent, x, y + 0.14, z, R * 3.6);
+    if (poolSize > 0) {
+      pool(parent, x, z, poolSize);
+      if (!o.lite) pl(b, streakMat, 0.7, 3.2, [x, 0.014, z], [-Math.PI / 2, 0, 0], { cast: false });
+    }
   }
-  function b2dome(b: Batch, x: number, y: number, z: number) {
-    b.add(kit.geo('dome', () => new THREE.SphereGeometry(0.2, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)), brass, xf([x, y, z]), false);
+  chandelier(shellB, shell, 0, -LOBBY / 2, HALL_H, 2.62, 0.62, 12, true, 5.4);
+  for (const z of bays) chandelier(shellB, shell, 0, z, HALL_H, 2.82, 0.34, 6, false, 4.2);
+
+  const sconceGlow = addMat('sconceglow', glowTexture('rgba(255,214,150,0.3)', 'rgba(255,214,150,0)'));
+  const tulipM = kit.mat('tulip', () => new THREE.MeshBasicMaterial({ color: '#ffe8c0', transparent: true, opacity: 0.9, toneMapped: false, side: THREE.DoubleSide }));
+  function sconce(sx: number, z: number) {
+    const xw = sx * (HALL_HALF - 0.1);
+    const into = -sx;
+    const y = 2.0;
+    const lx = xw + into * 0.14;
+    bx(shellB, brass, [0.03, 0.3, 0.075], [xw + into * 0.015, y, z], { cast: false });
+    bx(shellB, brass, [0.12, 0.02, 0.02], [xw + into * 0.08, y - 0.08, z], { cast: false });
+    cyl(shellB, brass, 0.032, 0.018, 0.04, [lx, y - 0.075, z], { seg: 10, cast: false });
+    shellB.add(kit.geo('tulip', () => new THREE.CylinderGeometry(0.05, 0.034, 0.15, 12, 1, true)), tulipM, xf([lx, y + 0.02, z]), false);
+    sball(shellB, flameM, 0.02, [lx, y, z], [1, 1.5, 1]);
+    pl(shellB, sconceGlow, 1.2, 1.5, [xw + into * 0.004, y + 0.05, z], [0, -sx * (Math.PI / 2), 0], { cast: false });
+    halo(shell, lx, y + 0.02, z, 0.5);
   }
+  // wall lamps: two in the lobby on each side, and one or two on every plain stretch of hall wall
+  for (const sx of [-1, 1]) {
+    sconce(sx, -1.2);
+    sconce(sx, -4.05);
+  }
+  for (const w of layout.walls) {
+    if (w.kind !== 'hall' || w.room >= 0 || w.z1 > -LOBBY + 0.01) continue;
+    const len = w.z1 - w.z0;
+    const n = len > 3 ? 2 : len > 0.8 ? 1 : 0;
+    for (let i = 0; i < n; i++) sconce(w.side, w.z0 + (len * (i + 0.5)) / n);
+  }
+
+  /** a pale column with brass rings, standing against the hall wall beside a doorway */
+  function column(x: number, z: number) {
+    const H = D_SP;
+    const sh = H - 0.405;
+    bx(shellB, colM, [0.26, 0.07, 0.26], [x, 0.035, z]);
+    cyl(shellB, brass, 0.118, 0.124, 0.035, [x, 0.0875, z], { seg: 20 });
+    cyl(shellB, colM, 0.088, 0.1, sh, [x, 0.105 + sh / 2, z], { seg: 20 });
+    cyl(shellB, brass, 0.1, 0.1, 0.03, [x, H - 0.285, z], { seg: 20 });
+    cyl(shellB, colM, 0.13, 0.1, 0.17, [x, H - 0.185, z], { seg: 20 });
+    cyl(shellB, brass, 0.134, 0.134, 0.02, [x, H - 0.09, z], { seg: 20 });
+    bx(shellB, colM, [0.27, 0.08, 0.27], [x, H - 0.04, z]);
+  }
+  /** the painted dome over a room: pale gores with gilded ribs, in the room's own colours */
+  const domeMat = (wall: string, trim: string) =>
+    kit.mat(`dome:${wall}:${trim}`, () => {
+      const map = kit.own(domeTexture(mixHex(wall, '#ffffff', 0.74), mixHex(wall, '#ffffff', 0.58), trim, o.lite ? 256 : 512));
+      return new THREE.MeshStandardMaterial({ map, roughness: 1, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12, side: THREE.BackSide });
+    });
 
   /* ───────────── promos: posters, banners, mirrors ───────────── */
   type PromoRef = { promo: Promo; mat: THREE.MeshStandardMaterial; w: number; h: number; center: THREE.Vector3; colors: { bg: string; fg: string; accent: string }; tex: PromoTex | null; room: number; cue: string | null };
@@ -593,11 +723,18 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
     const fm = r.room.theme === 'amber' ? woodFloor(th.floorA) : marbleFloor(th.floorA, th.floorB, r.room.theme);
     const fx = s * (HALL_HALF - 0.1 + ROOM_W / 2);
     pl(rb, fm, ROOM_W, ROOM_D, [fx, 0.003, r.zc], [-Math.PI / 2, 0, 0], { tu: r.room.theme === 'amber' ? 1.0 : 1.8, cast: false });
-    pl(rb, ceilMat(mixHex(th.wall, '#ffffff', 0.86)), ROOM_W, ROOM_D, [fx, WALL_H, r.zc], [Math.PI / 2, 0, 0], { cast: false, tu: WT });
-    for (const dx of [-1.1, 1.1])
-      for (const dz of [-1.1, 1.1]) {
-        cyl(rb, trimRing, 0.115, 0.115, 0.014, [r.center.x + dx, WALL_H - 0.007, r.zc + dz], { cast: false });
-        cyl(rb, B('#fff1d2'), 0.078, 0.078, 0.014, [r.center.x + dx, WALL_H - 0.012, r.zc + dz], { cast: false });
+    // a flat ceiling with a round opening, a painted dome in it, a lit cove round the rim and a chandelier on a chain
+    const rcx = r.center.x;
+    const rimM = M(mixHex(th.trim, '#ffffff', 0.4), 0.5);
+    rb.add(ceilingWithHole(ROOM_W, ROOM_D, DOME_A, WT), ceilMat(mixHex(th.wall, '#ffffff', 0.86)), xf([rcx, WALL_H, r.zc]), false);
+    rb.add(domeGeo(DOME_A, DOME_H, 1, true), domeMat(th.wall, th.trim), xf([rcx, WALL_H, r.zc]), false);
+    rb.add(kit.geo('domerim', () => new THREE.TorusGeometry(DOME_A + 0.02, 0.035, 8, 64)), rimM, xf([rcx, WALL_H - 0.005, r.zc], [Math.PI / 2, 0, 0]), false);
+    rb.add(kit.geo('domecove', () => new THREE.TorusGeometry(DOME_A - 0.05, 0.014, 6, 64)), led, xf([rcx, WALL_H + 0.04, r.zc], [Math.PI / 2, 0, 0]), false);
+    chandelier(rb, g, rcx, r.zc, WALL_H + DOME_H - 0.03, 2.72, 0.4, 8, false, 0);
+    for (const dx of [-1.75, 1.75])
+      for (const dz of [-1.75, 1.75]) {
+        cyl(rb, trimRing, 0.115, 0.115, 0.014, [rcx + dx, WALL_H - 0.007, r.zc + dz], { cast: false });
+        cyl(rb, B('#fff1d2'), 0.078, 0.078, 0.014, [rcx + dx, WALL_H - 0.012, r.zc + dz], { cast: false });
       }
     // cove light round the room
     const ix0 = r.rect.x0;
@@ -634,19 +771,30 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
     ring.position.set(r.islandAt.x, 0.009, r.islandAt.z);
     g.add(ring);
 
-    // doorway
+    // doorway: a flat arch in the wall with a plaster band and a brass line round it, a reveal down each side and a column at each end
     const jx = s * HALL_HALF;
-    for (const dz of [-1, 1]) bx(shellB, trimM, [0.28, DOOR_H, 0.1], [jx, DOOR_H / 2, r.zc + dz * (DOOR_W / 2 + 0.05)]);
-    bx(shellB, trimM, [0.28, 0.1, DOOR_W + 0.2], [jx, DOOR_H + 0.05, r.zc]);
+    const hx = s * (HALL_HALF - 0.1);
+    const rx = s * (HALL_HALF + 0.1);
+    shellB.add(archFill(DOOR_W, D_RISE, HS - D_SP, WT), hallP, xf([hx, D_SP, r.zc], [0, -s * (Math.PI / 2), 0]), false);
+    rb.add(archFill(DOOR_W, D_RISE, WALL_H - D_SP, WT), paper(th.wall), xf([rx, D_SP, r.zc], [0, s * (Math.PI / 2), 0]), false);
+    shellB.add(archSoffit(DOOR_W, D_RISE, WALL_T, WT), trimM, xf([jx, D_SP, r.zc], [0, Math.PI / 2, 0]), false);
+    shellB.add(archBand(DOOR_W, D_RISE, 0.03, 0.09), brass, xf([hx - s * 0.045, D_SP, r.zc], [0, Math.PI / 2, 0]), false);
+    shellB.add(archBand(DOOR_W, D_RISE, 0.11, 0.07, false, 0.03), crownH, xf([hx - s * 0.035, D_SP, r.zc], [0, Math.PI / 2, 0]), false);
+    rb.add(archBand(DOOR_W, D_RISE, 0.09, 0.05), trimM, xf([rx + s * 0.025, D_SP, r.zc], [0, Math.PI / 2, 0]), false);
+    for (const dz of [-1, 1]) {
+      bx(shellB, trimM, [WALL_T + 0.02, D_SP, 0.03], [jx, D_SP / 2, r.zc + dz * (DOOR_W / 2 - 0.015)], { cast: false });
+      column(s * (HALL_HALF - 0.1 - COLUMN_R), r.zc + dz * (DOOR_W / 2 + 0.16));
+    }
     bx(shellB, brass, [0.3, 0.012, DOOR_W], [jx, 0.008, r.zc], { cast: false });
 
     // signs: over the door and hanging in the hall. Tap either to walk in.
     const dark = lum(th.wall) <= 0.3;
     const signFg = dark ? '#ffffff' : '#16120f';
-    const lintelMat = plaque(r.room.name, r.room.line, css(th.wall), signFg, th.trim, 1024, 280, 96);
-    const lintelX = s * (HALL_HALF - 0.1 - 0.012);
-    plane(shell, lintelMat, 1.8, 0.49, [lintelX, 2.75, r.zc], -s * (Math.PI / 2));
-    hotspot({ id: `room:${r.room.id}:lintel`, kind: 'room', title: r.room.name, hint: 'Tap to walk in', roomId: r.room.id, at: [lintelX, 2.75, r.zc], yaw: -s * (Math.PI / 2), hw: 0.9, hh: 0.245 });
+    const lintelMat = plaque(r.room.name, r.room.line, css(th.wall), signFg, th.trim, 1024, 240, 84);
+    const lintelX = hx - s * 0.019;
+    bx(shellB, brass, [0.016, 0.37, 1.49], [hx - s * 0.008, 2.82, r.zc], { cast: false });
+    plane(shell, lintelMat, 1.45, 0.34, [lintelX, 2.82, r.zc], -s * (Math.PI / 2));
+    hotspot({ id: `room:${r.room.id}:lintel`, kind: 'room', title: r.room.name, hint: 'Tap to walk in', roomId: r.room.id, at: [lintelX, 2.82, r.zc], yaw: -s * (Math.PI / 2), hw: 0.725, hh: 0.17 });
     const bladeMat = plaque(r.room.name, null, css(th.wall), signFg, th.trim, 1024, 400, 150);
     const bladeX = s * (HALL_HALF - 0.65);
     const bladeY = 2.55;
@@ -655,7 +803,11 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
       hotspot({ id: `room:${r.room.id}:blade${dz}`, kind: 'room', title: r.room.name, hint: 'Tap to walk in', roomId: r.room.id, at: [bladeX, bladeY, r.zc + dz * 0.025], yaw: dz > 0 ? 0 : Math.PI, hw: 0.5, hh: 0.195 });
     }
     bx(shellB, M(th.wall, 0.8), [0.96, 0.4, 0.04], [bladeX, bladeY, r.zc]);
-    for (const sx of [-0.4, 0.4]) bx(shellB, M('#2c241c'), [0.01, 0.46, 0.01], [bladeX + sx, WALL_H - 0.23, r.zc], { cast: false });
+    for (const sx of [-0.4, 0.4]) {
+      const top = bladeY + 0.2;
+      const up = vaultY(Math.abs(bladeX + sx));
+      bx(shellB, M('#2c241c'), [0.01, up - top, 0.01], [bladeX + sx, (top + up) / 2, r.zc], { cast: false });
+    }
 
     // shelves and display table
     for (const u of r.units) {
@@ -681,9 +833,9 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
         }
         bx(rb, woodD, [UNIT_W + 0.04, 0.05, UNIT_D + 0.03], [0, H + 0.025, UNIT_D / 2 + 0.005], { parent: F, tile: 0.6 });
         // a ceiling track with three small spotlights aimed at the shelves
-        bx(rb, trackM, [UNIT_W, 0.02, 0.03], [0, WALL_H - 0.01, 0.62], { parent: F, cast: false });
+        bx(rb, trackM, [UNIT_W, 0.02, 0.03], [0, WALL_H - 0.01, 0.45], { parent: F, cast: false });
         for (const lx of [-0.55, 0, 0.55]) {
-          const Lm = xf([lx, WALL_H - 0.075, 0.62], [0.5, 0, 0], F);
+          const Lm = xf([lx, WALL_H - 0.075, 0.45], [0.5, 0, 0], F);
           rb.add(canGeo, trackM, Lm, false);
           rb.add(lensGeo, led, xf([0, -0.05, 0], [0, 0, 0], Lm), false);
         }
@@ -710,11 +862,6 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
           void pm;
           hotspot({ id: `shelf:${u.shelf.id}:${dz}`, kind: 'shelf', title: u.shelf.name, hint: 'Tap to see this shelf', shelfId: u.shelf.id, at: [at.x, at.y, at.z], yaw, hw: 0.55, hh: 0.14 });
         }
-        // pendant lamp over the table
-        bx(rb, M('#2c241c'), [0.012, 0.55, 0.012], [u.x, WALL_H - 0.275, u.z], { cast: false });
-        rb.add(kit.geo('dome', () => new THREE.SphereGeometry(0.2, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)), brass, xf([u.x, WALL_H - 0.6, u.z]), false);
-        ball(rb, B('#fff1d0'), 0.075, [u.x, WALL_H - 0.66, u.z]);
-        halo(g, u.x, WALL_H - 0.66, u.z, 1.0);
         pool(g, u.x, u.z, 3.2);
         // a glass hood over the pieces, in a thin brass frame
         const hy = ISLAND_TRAY_Y;
@@ -800,9 +947,13 @@ export function buildWorld(layout: Layout, o: WorldOptions): World {
     if (p.kind === 'plant') plantAt(shellB, p.x, p.z);
     else {
       const F = xf([p.x, 0, p.z], [0, p.yaw, 0]);
-      bx(shellB, wood('#5a3a2a', 0.45), [1.7, 0.08, 0.5], [0, 0.46, 0], { parent: F, tile: 0.6 });
-      bx(shellB, cloth('#8e1a3f', 0.6), [1.6, 0.1, 0.42], [0, 0.55, 0], { parent: F, tile: 0.3 });
-      for (const [lx, lz] of [[-0.75, -0.18], [0.75, -0.18], [-0.75, 0.18], [0.75, 0.18]]) bx(shellB, brass, [0.05, 0.42, 0.05], [lx, 0.21, lz], { parent: F });
+      // an upholstered bench: a plump cushion on a brass rail, turned legs with ball feet
+      shellB.add(kit.geo('benchseat', () => new THREE.SphereGeometry(1, 24, 12)), cloth('#8e1a3f', 0.6), xf([0, 0.54, 0], [0, 0, 0], F, [0.8, 0.1, 0.23]));
+      bx(shellB, brass, [1.62, 0.025, 0.42], [0, 0.44, 0], { parent: F });
+      for (const [lx, lz] of [[-0.7, -0.15], [0.7, -0.15], [-0.7, 0.15], [0.7, 0.15]]) {
+        shellB.add(kit.geo('benchleg', () => new THREE.CylinderGeometry(0.03, 0.016, 0.4, 12)), brass, xf([lx, 0.23, lz], [0, 0, 0], F));
+        ball(shellB, brass, 0.032, [lx, 0.03, lz], 1, F);
+      }
       blob(shellB, 'sq', 2.2, 0.95, p.x, p.z, p.yaw, 0.8);
     }
   }

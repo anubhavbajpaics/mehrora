@@ -14,8 +14,12 @@ export const ROOM_W = 4.5; // how far a room reaches away from the hall
 export const ROOM_D = 4.5; // width of a room along the hall
 export const WALL_T = 0.2;
 export const DOOR_W = 3;
-export const DOOR_H = 2.5;
-export const WALL_H = 3;
+export const DOOR_H = 2.45;
+export const WALL_H = 3.4;
+/** the hall is taller than the rooms and roofed by a barrel vault */
+export const HALL_H = 3.8;
+/** engaged columns on the hall side of each doorway */
+export const COLUMN_R = 0.13;
 export const LOBBY = 4.6;
 export const TAIL = 1.4;
 export const EYE = 1.6;
@@ -278,9 +282,13 @@ export function buildLayout(state: Pick<CatalogState, 'rooms' | 'shelves' | 'pro
     // walls of the room
     const hx0 = Math.min(side * HALL_HALF - 0.1, side * HALL_HALF + 0.1);
     const hx1 = Math.max(side * HALL_HALF - 0.1, side * HALL_HALF + 0.1);
-    walls.push({ x0: hx0, x1: hx1, z0: zc - ROOM_D / 2, z1: zc - DOOR_W / 2, y0: 0, y1: WALL_H, room: index, side, kind: 'hall' });
-    walls.push({ x0: hx0, x1: hx1, z0: zc + DOOR_W / 2, z1: zc + ROOM_D / 2, y0: 0, y1: WALL_H, room: index, side, kind: 'hall' });
-    walls.push({ x0: hx0, x1: hx1, z0: zc - DOOR_W / 2, z1: zc + DOOR_W / 2, y0: DOOR_H, y1: WALL_H, room: index, side, kind: 'lintel' });
+    walls.push({ x0: hx0, x1: hx1, z0: zc - ROOM_D / 2, z1: zc - DOOR_W / 2, y0: 0, y1: HALL_H, room: index, side, kind: 'hall' });
+    walls.push({ x0: hx0, x1: hx1, z0: zc + DOOR_W / 2, z1: zc + ROOM_D / 2, y0: 0, y1: HALL_H, room: index, side, kind: 'hall' });
+    walls.push({ x0: hx0, x1: hx1, z0: zc - DOOR_W / 2, z1: zc + DOOR_W / 2, y0: DOOR_H, y1: HALL_H, room: index, side, kind: 'lintel' });
+    for (const dz of [-1, 1]) {
+      const cxm = side * (HALL_HALF - 0.1 - COLUMN_R);
+      colliders.push({ x0: cxm - COLUMN_R, x1: cxm + COLUMN_R, z0: zc + dz * (DOOR_W / 2 + 0.16) - COLUMN_R, z1: zc + dz * (DOOR_W / 2 + 0.16) + COLUMN_R });
+    }
     const fx = side * (HALL_HALF + ROOM_W);
     walls.push({ x0: Math.min(fx - 0.1, fx + 0.1), x1: Math.max(fx - 0.1, fx + 0.1), z0: zc - ROOM_D / 2, z1: zc + ROOM_D / 2, y0: 0, y1: WALL_H, room: index, side, kind: 'far' });
     const cx0 = Math.min(side * HALL_HALF, side * (HALL_HALF + ROOM_W));
@@ -294,7 +302,7 @@ export function buildLayout(state: Pick<CatalogState, 'rooms' | 'shelves' | 'pro
     const hx0 = Math.min(side * HALL_HALF - 0.1, side * HALL_HALF + 0.1);
     const hx1 = Math.max(side * HALL_HALF - 0.1, side * HALL_HALF + 0.1);
     const mine = rooms.filter((r) => r.side === side);
-    const stretch = (z0: number, z1: number) => walls.push({ x0: hx0, x1: hx1, z0, z1, y0: 0, y1: WALL_H, room: -1, side, kind: 'hall' });
+    const stretch = (z0: number, z1: number) => walls.push({ x0: hx0, x1: hx1, z0, z1, y0: 0, y1: HALL_H, room: -1, side, kind: 'hall' });
     stretch(-LOBBY, 0);
     for (let k = 0; k < slotsAlong; k++) {
       const zc = -(LOBBY + k * ROOM_D + ROOM_D / 2);
@@ -302,11 +310,11 @@ export function buildLayout(state: Pick<CatalogState, 'rooms' | 'shelves' | 'pro
     }
     stretch(-length, -(LOBBY + slotsAlong * ROOM_D));
   }
-  walls.push({ x0: -HALL_HALF, x1: HALL_HALF, z0: -length - 0.2, z1: -length, y0: 0, y1: WALL_H, room: -1, side: 1, kind: 'end' });
+  walls.push({ x0: -HALL_HALF, x1: HALL_HALF, z0: -length - 0.2, z1: -length, y0: 0, y1: HALL_H, room: -1, side: 1, kind: 'end' });
   // entrance wall with a wide opening
-  walls.push({ x0: -HALL_HALF, x1: -1.1, z0: -0.2, z1: 0, y0: 0, y1: WALL_H, room: -1, side: 1, kind: 'front' });
-  walls.push({ x0: 1.1, x1: HALL_HALF, z0: -0.2, z1: 0, y0: 0, y1: WALL_H, room: -1, side: 1, kind: 'front' });
-  walls.push({ x0: -1.1, x1: 1.1, z0: -0.2, z1: 0, y0: DOOR_H, y1: WALL_H, room: -1, side: 1, kind: 'front' });
+  walls.push({ x0: -HALL_HALF, x1: -1.1, z0: -0.2, z1: 0, y0: 0, y1: HALL_H, room: -1, side: 1, kind: 'front' });
+  walls.push({ x0: 1.1, x1: HALL_HALF, z0: -0.2, z1: 0, y0: 0, y1: HALL_H, room: -1, side: 1, kind: 'front' });
+  walls.push({ x0: -1.1, x1: 1.1, z0: -0.2, z1: 0, y0: DOOR_H, y1: HALL_H, room: -1, side: 1, kind: 'front' });
 
   // lobby: billing counter on the left with Meera behind it, a bench on the right
   const counter: Rect = { x0: -1.1, x1: -0.3, z0: -3.9, z1: -1.5 };

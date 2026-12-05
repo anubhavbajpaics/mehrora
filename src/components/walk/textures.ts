@@ -925,3 +925,108 @@ export function skyTexture() {
   g.fillRect(0, 0, 8, 256);
   return tex(c, { aniso: 1 });
 }
+
+/** A round inlay for the lobby floor: brass rings and a dark star on pale stone, transparent outside. */
+export function medallionTexture() {
+  const S = 1024;
+  const { c, g } = canvas(S, S);
+  const m = S / 2;
+  g.clearRect(0, 0, S, S);
+  const brass = '#c9a14a';
+  const brassHi = '#f1dc9c';
+  const dark = '#2b221b';
+  const disc = (r: number, fill: string | CanvasGradient) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.arc(m, m, r, 0, Math.PI * 2);
+    g.fill();
+  };
+  const ring = (r: number, w: number, stroke: string) => {
+    g.strokeStyle = stroke;
+    g.lineWidth = w;
+    g.beginPath();
+    g.arc(m, m, r, 0, Math.PI * 2);
+    g.stroke();
+  };
+  const stone = g.createRadialGradient(m, m, 40, m, m, 500);
+  stone.addColorStop(0, '#f6efe1');
+  stone.addColorStop(0.75, '#eadfca');
+  stone.addColorStop(1, '#d8c8a8');
+  disc(504, brass);
+  disc(496, stone);
+  ring(452, 40, dark);
+  ring(481, 5, brass);
+  ring(423, 5, brass);
+  // twelve-point star
+  const star12 = (r1: number, r2: number, fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2 - Math.PI / 2;
+      const r = i % 2 === 0 ? r1 : r2;
+      g.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r);
+    }
+    g.closePath();
+    g.fill();
+  };
+  star12(400, 210, dark);
+  star12(372, 205, '#efe3cb');
+  star12(300, 160, dark);
+  disc(150, '#efe3cb');
+  ring(150, 6, brass);
+  disc(96, dark);
+  ring(96, 6, brassHi);
+  disc(40, brass);
+  return tex(c, { aniso: 8 });
+}
+
+/** The underside of a dome: pale gores, gilded ribs and rings, a rosette in the middle. u and v span the dome's diameter. */
+export function domeTexture(base: string, shade: string, gold: string, size = 512) {
+  const { c, g } = canvas(size, size);
+  const m = size / 2;
+  const k = size / 1024;
+  g.fillStyle = base;
+  g.fillRect(0, 0, size, size);
+  const N = 16;
+  g.fillStyle = shade;
+  for (let i = 0; i < N; i += 2) {
+    g.beginPath();
+    g.moveTo(m, m);
+    g.arc(m, m, m * 1.5, (i / N) * Math.PI * 2, ((i + 1) / N) * Math.PI * 2);
+    g.closePath();
+    g.fill();
+  }
+  const vig = g.createRadialGradient(m, m, 0, m, m, m);
+  vig.addColorStop(0, 'rgba(255,246,226,0.4)');
+  vig.addColorStop(0.55, 'rgba(255,246,226,0)');
+  vig.addColorStop(1, 'rgba(70,50,30,0.22)');
+  g.fillStyle = vig;
+  g.fillRect(0, 0, size, size);
+  g.strokeStyle = gold;
+  g.lineCap = 'round';
+  g.lineWidth = Math.max(2, 7 * k);
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(m + Math.cos(a) * m * 0.16, m + Math.sin(a) * m * 0.16);
+    g.lineTo(m + Math.cos(a) * m * 0.97, m + Math.sin(a) * m * 0.97);
+    g.stroke();
+  }
+  for (const [r, w] of [[0.96, 12], [0.66, 5], [0.38, 4]] as const) {
+    g.lineWidth = Math.max(1.5, w * k);
+    g.beginPath();
+    g.arc(m, m, m * r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.fillStyle = gold;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    g.beginPath();
+    g.ellipse(m + Math.cos(a) * m * 0.12, m + Math.sin(a) * m * 0.12, m * 0.07, m * 0.028, a, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.beginPath();
+  g.arc(m, m, m * 0.045, 0, Math.PI * 2);
+  g.fill();
+  return tex(c, { aniso: 4 });
+}

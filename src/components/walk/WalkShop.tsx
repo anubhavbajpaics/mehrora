@@ -16,7 +16,7 @@ import { buildLayout } from './layout';
 import { MeeraChat } from './MeeraChat';
 import { PromoPanel, type PanelList } from './PromoPanel';
 import type { Reply } from './shopkeeper-ai';
-import { HelpCard, Hint, HoverLabel, hudBtn, MapCard, TopBar, TurnPad } from './WalkHud';
+import { HelpCard, Hint, HoverLabel, hudBtn, MapCard, RoomBar, TopBar, TurnPad } from './WalkHud';
 import { WalkSplash } from './WalkSplash';
 import type { Hotspot } from './world';
 
@@ -382,8 +382,13 @@ export default function WalkShop() {
             </div>
           ) : null}
 
-          {!item && !chat && !panel && !map ? <TurnPad onTurn={(r) => engineRef.current?.turnBy(r)} /> : null}
-          <Hint show={showHint}>{touch ? 'Tap the floor to walk. Tap a piece to see it up close. Use the arrows to look around.' : 'Click the floor to walk, or use W A S D. Click a piece to see it up close.'}</Hint>
+          {!item && !chat && !panel && !map ? (
+            <>
+              <TurnPad onTurn={(r) => engineRef.current?.turnBy(r)} />
+              <RoomBar layout={layout} current={roomObj ? roomObj.room.id : null} onRoom={walkRoom} onCounter={() => engineRef.current?.walkToKeeper()} />
+            </>
+          ) : null}
+          <Hint show={showHint}>{touch ? 'Drag to look around. Tap the floor to walk. Tap a piece to see it up close.' : 'Drag to look around, click the floor to walk (or use W A S D). Click a piece to see it up close.'}</Hint>
           {help ? <HelpCard onClose={() => setHelp(false)} /> : null}
 
           {panel && !item ? <PromoPanel key={panel.title} list={panel} shop={catalog} onClose={() => setPanel(null)} onWalkProduct={walkProduct} onOpenProduct={openProduct} /> : null}

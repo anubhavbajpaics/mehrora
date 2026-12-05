@@ -78,6 +78,8 @@ interface CamPose {
 interface AutoWalk {
   path: V2[];
   i: number;
+  /** 0 → 1 while the walk picks up speed */
+  v: number;
   phase: 'move' | 'turn';
   face: number | null;
   then?: () => void;
@@ -159,7 +161,11 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
   let disposed = false;
   const keys = new Set<string>();
   let turnAnim: { from: number; to: number; t: number; dur: number } | null = null;
-  const pointer = { x: 0, y: 0, active: false, id: -1, down: false, dragged: false, sx: 0, sy: 0, st: 0, touch: false };
+  /** seconds left in which the shopper's own looking wins over the walk's own steering */
+  let lookHold = 0;
+  /** how fast the picture keeps turning after a flick (radians per second) */
+  const fling = { yaw: 0, pitch: 0 };
+  const pointer = { x: 0, y: 0, lx: 0, ly: 0, lt: 0, active: false, id: -1, down: false, dragged: false, sx: 0, sy: 0, st: 0, touch: false };
 
   handlers.intro?.(true);
 
@@ -211,6 +217,8 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
     if (mode === 'intro') finishIntro();
     if (mode === 'inspect') leaveInspect(true);
     stopAuto();
+    lookHold = 0;
+    fling.yaw = 0;
     const base = turnAnim ? turnAnim.to : P.yaw;
     turnAnim = { from: P.yaw, to: base + rad, t: 0, dur: 0.38 };
   }
@@ -226,12 +234,14 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
     if (mode === 'intro') finishIntro();
     if (mode === 'inspect') leaveInspect(true);
     turnAnim = null;
+    lookHold = 0;
+    fling.yaw = 0;
     world.setTap(null);
     const dest = snap(to);
     const from = { x: P.x, z: P.z };
     const path = walkable(layout, from.x, from.z) ? findPath(layout, from, dest) : [dest];
     const face = opt.face === undefined ? null : typeof opt.face === 'number' ? opt.face : yawTo(opt.face.x - dest.x, opt.face.z - dest.z);
-    auto = { path, i: 0, phase: 'move', face, then: opt.then };
+    auto = { path, i: 0, v: 0, phase: 'move', face, then: opt.then };
     world.setBeacon(opt.beacon ?? null);
   }
 
@@ -390,9 +400,10 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
     pointer.down = true;
     pointer.id = e.pointerId;
     pointer.dragged = false;
-    pointer.sx = pointer.x = e.clientX;
-    pointer.sy = pointer.y = e.clientY;
-    pointer.st = performance.now();
+    pointer.sx = pointer.x = pointer.lx = e.clientX;
+    pointer.sy = pointer.y = pointer.ly = e.clientY;
+    pointer.st = pointer.lt = performance.now();
+    fling.yaw = fling.pitch = 0;
     pointer.touch = e.pointerType !== 'mouse';
     pointer.active = true;
     try {
@@ -405,8 +416,24 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
     if (pointer.down && e.pointerId === pointer.id) {
       pointer.x = e.clientX;
       pointer.y = e.clientY;
-      // there is no drag-to-look: looking around is done with the turn arrows, so a drag is not a tap and does nothing
-      if (!pointer.dragged && Math.hypot(e.clientX - pointer.sx, e.clientY - pointer.sy) > 10) pointer.dragged = true;
+      if (!pointer.dragged && Math.hypot(e.clientX - pointer.sx, e.clientY - pointer.sy) > (pointer.touch ? 9 : 6)) pointer.dragged = true;
+      // drag to look, the way a street-view photo turns: the picture follows the finger
+      if (pointer.dragged && mode === 'walk' && !cine) {
+        const now = e.timeStamp || performance.now();
+        const dt = Math.max(8, now - pointer.lt) / 1000;
+        const k = (pointer.touch ? 0.0046 : 0.0034) * (78 / camera.fov);
+        const dyaw = (e.clientX - pointer.lx) * k;
+        const dpitch = (e.clientY - pointer.ly) * k;
+        turnAnim = null;
+        P.yaw += dyaw;
+        P.pitch = clamp(P.pitch + dpitch, -0.8, 0.8);
+        lookHold = 2.2;
+        fling.yaw = fling.yaw * 0.5 + (dyaw / dt) * 0.5;
+        fling.pitch = 0;
+        pointer.lx = e.clientX;
+        pointer.ly = e.clientY;
+        pointer.lt = now;
+      }
     } else {
       pointer.x = e.clientX;
       pointer.y = e.clientY;
@@ -422,6 +449,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
     } catch {
       /* ignore */
     }
+    if (pointer.dragged && performance.now() - pointer.lt > 90) fling.yaw = 0;
     if (pointer.dragged || performance.now() - pointer.st > 700 || cine) return;
     const hit = pick(e.clientX, e.clientY);
     if (hit?.kind === 'item') focus(hit.it);
@@ -485,10 +513,11 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
     const turn = clamp((keys.has('arrowleft') || keys.has('a') ? 1 : 0) - (keys.has('arrowright') || keys.has('d') ? 1 : 0), -1, 1);
     if (turn) {
       turnAnim = null;
+      fling.yaw = 0;
       P.yaw += turn * dt * 1.9;
     }
     const m = Math.hypot(fwd, side);
-    const sp = (keys.has('shift') ? 3.2 : 1.9) * (m > 1 ? 1 / m : 1);
+    const sp = (keys.has('shift') ? 3.8 : 2.3) * (m > 1 ? 1 / m : 1);
     const tx = (-Math.sin(P.yaw) * fwd + Math.cos(P.yaw) * side) * sp;
     const tz = (-Math.cos(P.yaw) * fwd - Math.sin(P.yaw) * side) * sp;
     const a = Math.min(1, dt * 9);
@@ -496,7 +525,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
     P.vz += (tz - P.vz) * a;
     if (Math.abs(P.vx) + Math.abs(P.vz) > 0.01) tryMove(P.vx * dt, P.vz * dt);
     P.speed = Math.hypot(P.vx, P.vz);
-    P.pitch += -P.pitch * Math.min(1, dt * 3);
+    if (lookHold <= 0 || fwd || side) P.pitch += -P.pitch * Math.min(1, dt * 3);
     if (fwd || side || turn) stopAuto();
   }
 
@@ -509,15 +538,18 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
       const dz = wp.z - P.z;
       const d = Math.hypot(dx, dz);
       const lastLeg = auto.i === auto.path.length - 1;
-      const sp = lastLeg ? clamp(d * 2.4 + 0.7, 0.7, 3.1) : 3.1;
+      auto.v = Math.min(1, auto.v + dt * 2.6);
+      const sp = (lastLeg ? clamp(d * 2.4 + 0.7, 0.7, 3.4) : 3.4) * (0.3 + 0.7 * auto.v);
       const step = Math.min(d, sp * dt);
       if (d > 1e-4) {
         P.x += (dx / d) * step;
         P.z += (dz / d) * step;
       }
       P.speed = step / Math.max(dt, 1e-4);
-      if (d > 0.08) P.yaw += wrap(yawTo(dx, dz) - P.yaw) * Math.min(1, dt * 7);
-      P.pitch += -P.pitch * Math.min(1, dt * 3);
+      if (lookHold <= 0) {
+        if (d > 0.08) P.yaw += wrap(yawTo(dx, dz) - P.yaw) * Math.min(1, dt * 7);
+        P.pitch += -P.pitch * Math.min(1, dt * 3);
+      }
       if (step >= d - 1e-4) {
         auto.i++;
         if (auto.i >= auto.path.length) auto.phase = 'turn';
@@ -525,7 +557,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
     } else {
       P.speed = 0;
       const face = auto.face;
-      if (face === null) return finishAuto();
+      if (face === null || lookHold > 0) return finishAuto();
       const diff = wrap(face - P.yaw);
       P.yaw += diff * Math.min(1, dt * 6);
       P.pitch += -P.pitch * Math.min(1, dt * 4);
@@ -579,6 +611,12 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
       }
     } else if (mode === 'walk') {
       P.speed = 0;
+    }
+    if (lookHold > 0) lookHold = Math.max(0, lookHold - dt);
+    if (!pointer.down && (fling.yaw !== 0 || fling.pitch !== 0) && mode === 'walk' && !cine) {
+      P.yaw += fling.yaw * dt;
+      fling.yaw *= Math.exp(-dt * 5.5);
+      if (Math.abs(fling.yaw) < 0.03) fling.yaw = 0;
     }
     if (P.speed > 0.1) P.bob += dt * (6 + P.speed * 1.6);
 
@@ -756,7 +794,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine> {
       return t ? { x: t.center.x, y: t.center.y, z: t.center.z, nx: t.normal.x, nz: t.normal.z } : null;
     };
     const hot = () => world.hotspots.map((h) => ({ id: h.id, kind: h.kind, title: h.title, x: h.center.x, y: h.center.y, z: h.center.z }));
-    (window as unknown as { __walk?: unknown }).__walk = { engine, P, THREE, screen, hot, renderer, target };
+    (window as unknown as { __walk?: unknown }).__walk = { engine, P, THREE, screen, hot, renderer, target, scene: () => world.scene, camera };
   }
   return engine;
 }
